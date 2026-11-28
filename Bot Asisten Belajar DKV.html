@@ -1,0 +1,459 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Bot Asisten Belajar DKV</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&family=Poppins:wght@400;600;700&display=swap">
+<style>
+/* Layout: satu kolom percakapan ala HP (portrait), header biru tua, gelembung bot di kiri, siswa di kanan, input di bawah. Palet LK-2 no. 5: biru tua + oranye + putih. */
+:root{
+  --bg:#E9EEFA; --surface:#FFFFFF; --fg:#0F1B3D; --muted:#4F5D80;
+  --navy:#1E3A8A; --amber:#F59E0B; --header:#1E3A8A; --headerfg:#FFFFFF;
+  --bot:#E3EAFB; --botfg:#14214F; --user:#1E3A8A; --userfg:#FFFFFF;
+  --line:#C3CFEE; --chipfg:#1E3A8A; --chipbg:#FFFFFF; --ok:#166534; --warn:#9A3412;
+  --font-display:'Poppins',system-ui,sans-serif; --font-body:'Open Sans',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E21; --surface:#101A36; --fg:#E6ECFF; --muted:#9FADD3;
+  --navy:#9DB4FF; --amber:#F59E0B; --header:#16224A; --headerfg:#FFFFFF;
+  --bot:#1B2A52; --botfg:#E6ECFF; --user:#3150C4; --userfg:#FFFFFF;
+  --line:#2B3C70; --chipfg:#F3F6FF; --chipbg:#101A36; --ok:#6EE7A0; --warn:#FDBA74; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E21; --surface:#101A36; --fg:#E6ECFF; --muted:#9FADD3;
+  --navy:#9DB4FF; --amber:#F59E0B; --header:#16224A; --headerfg:#FFFFFF;
+  --bot:#1B2A52; --botfg:#E6ECFF; --user:#3150C4; --userfg:#FFFFFF;
+  --line:#2B3C70; --chipfg:#F3F6FF; --chipbg:#101A36; --ok:#6EE7A0; --warn:#FDBA74; color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.5;
+  padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+.app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;background:var(--surface);
+  border-left:1px solid var(--line);border-right:1px solid var(--line)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+header{display:flex;align-items:center;gap:12px;background:var(--header);color:var(--headerfg);
+  padding:12px max(16px,env(safe-area-inset-left,0px)) 12px max(16px,env(safe-area-inset-right,0px));flex:none}
+.avatar{width:44px;height:44px;flex:none}
+.title{min-width:0;flex:1}
+.title h1{font:700 17px/1.2 var(--font-display);margin:0}
+.title p{margin:2px 0 0;font-size:13px;opacity:.9}
+.menu-btn{border:2px solid var(--amber);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;
+  font:600 13px var(--font-display);min-height:40px}
+.menu-btn:hover{background:var(--amber);color:#1E3A8A}
+
+#log{flex:1;min-height:0;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.row{display:flex;flex-direction:column;gap:8px;max-width:92%}
+.row.bot{align-self:flex-start;align-items:flex-start}
+.row.user{align-self:flex-end;align-items:flex-end}
+.bubble{padding:10px 14px;border-radius:16px;min-width:0;overflow-wrap:anywhere}
+.bot .bubble{background:var(--bot);color:var(--botfg);border-top-left-radius:4px}
+.user .bubble{background:var(--user);color:var(--userfg);border-top-right-radius:4px}
+.bubble p{margin:0 0 8px}.bubble p:last-child{margin:0}
+.bubble strong{font-family:var(--font-display);font-weight:600}
+.bubble ol,.bubble ul{margin:6px 0 8px;padding-left:22px}
+.bubble li{margin:3px 0}
+.small{font-size:14px;color:var(--muted)}
+.bot .bubble .small{color:inherit;opacity:.85}
+
+.typing{display:flex;gap:5px;padding:14px 16px}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--navy);opacity:.4;animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-4px);opacity:1}}
+
+.menu{display:flex;flex-direction:column;gap:8px;width:min(100%,420px)}
+.menu button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--chipbg);color:var(--chipfg);
+  border:2px solid var(--navy);border-radius:14px;padding:10px 12px;min-height:48px;font:600 15px var(--font-display)}
+.menu button:hover{background:var(--bot)}
+.num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--amber);color:#1E3A8A;display:grid;place-items:center;font:700 14px var(--font-display)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--chipbg);color:var(--chipfg);border:2px solid var(--amber);border-radius:999px;padding:6px 14px;
+  min-height:40px;font:600 14px var(--font-display)}
+.chip:hover{background:var(--amber);color:#1E3A8A}
+
+/* contoh visual */
+.exrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sw{flex:1 1 130px;min-width:0;border-radius:10px;padding:12px;font:700 14px var(--font-display);text-align:center}
+.pal{display:flex;margin:8px 0;border-radius:10px;overflow:hidden}
+.pal span{flex:1;padding:12px 4px;text-align:center;font:600 12px var(--font-display);min-width:0}
+.thirds{position:relative;width:min(100%,240px);aspect-ratio:3/2;margin:8px 0;border-radius:8px;background:#fff;
+  background-image:linear-gradient(#94A3B8 1px,transparent 1px),linear-gradient(90deg,#94A3B8 1px,transparent 1px);
+  background-size:100% 33.333%,33.333% 100%;border:1px solid #94A3B8}
+.thirds b{position:absolute;left:33.3%;top:33.3%;width:18px;height:18px;margin:-9px;border-radius:50%;background:#F59E0B;border:3px solid #1E3A8A}
+.hier{background:#fff;color:#0F1B3D;border-radius:10px;padding:12px;margin:8px 0}
+.hier .h1{font:700 22px/1.1 var(--font-display);color:#1E3A8A}
+.hier .h2{font:600 14px var(--font-display);margin-top:4px}
+.hier .h3{font-size:12px;margin-top:4px;color:#334155}
+.ideaCard{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.ideaCard h4{margin:0 0 4px;font:600 15px var(--font-display);color:var(--navy)}
+.ideaCard p{margin:0 0 6px;font-size:15px}
+
+/* checklist */
+.ck{list-style:none;padding:0!important;margin:8px 0!important;display:flex;flex-direction:column;gap:8px}
+.ck li{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.ck .q{display:block;margin-bottom:6px;font-size:15px}
+.ck .tg{display:flex;gap:6px}
+.tg button{flex:1;border:2px solid var(--navy);background:transparent;color:var(--fg);border-radius:10px;min-height:40px;font:600 14px var(--font-display)}
+.tg button[aria-pressed="true"]{background:var(--navy);color:var(--surface)}
+.tg button.belum[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:#1E3A8A}
+.good{color:var(--ok)}.bad{color:var(--warn)}
+.score{font:700 18px var(--font-display)}
+
+form{flex:none;display:flex;gap:8px;padding:10px max(16px,env(safe-area-inset-left,0px)) 4px;border-top:1px solid var(--line);background:var(--surface)}
+input[type=text]{flex:1;min-width:0;border:2px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:10px 16px;font:16px var(--font-body);min-height:48px}
+input[type=text]:focus{border-color:var(--navy);outline:none}
+.send{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--amber);color:#1E3A8A;display:grid;place-items:center}
+.foot{flex:none;text-align:center;font-size:12px;color:var(--muted);padding:2px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+.foot{background:var(--surface)}
+a.btnlink{display:inline-block;background:var(--amber);color:#1E3A8A;text-decoration:none;font:700 14px var(--font-display);padding:10px 16px;border-radius:999px}
+@media (prefers-reduced-motion:reduce){#log{scroll-behavior:auto}.typing i{animation:none}}
+@media (min-width:700px){body{padding-block:16px}.app{border-radius:20px;border:1px solid var(--line);overflow:hidden;height:calc(100% - 0px)}}
+</style>
+
+<div class="app">
+  <header>
+    <svg class="avatar" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#0F2468"/><path d="M12 15a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-6l-6 5v-5h0a4 4 0 0 1-4-4z" fill="#F59E0B"/><circle cx="17" cy="19" r="1.7" fill="#0F2468"/><circle cx="22" cy="19" r="1.7" fill="#0F2468"/><circle cx="27" cy="19" r="1.7" fill="#0F2468"/></svg>
+    <div class="title"><h1>Bot Asisten DKV</h1><p id="sub">Teman belajar desain kamu</p></div>
+    <button class="menu-btn" id="menuTop" type="button">MENU</button>
+  </header>
+  <div id="log" role="log" aria-live="polite" aria-label="Percakapan"></div>
+  <form id="f" autocomplete="off">
+    <input type="text" id="inp" placeholder="Ketik angka menu atau pertanyaanmu…" aria-label="Ketik pesan" enterkeyhint="send">
+    <button class="send" type="submit" aria-label="Kirim"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4l17 8-17 8 2-8z"/></svg></button>
+  </form>
+  <div class="foot">Jangan ketik data pribadi. Bila ragu dengan jawaban bot, tanyakan ke gurumu.</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+// Guru dapat mengisi tautan Google Form angket di sini.
+var ANGKET_URL = '';
+
+var $log=document.getElementById('log'), $inp=document.getElementById('inp'), $sub=document.getElementById('sub');
+var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function norm(s){return String(s).toLowerCase().replace(/\s+/g,' ').trim()}
+function lum(h){var n=parseInt(h.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;return (0.299*r+0.587*g+0.114*b)/255}
+function sw(bg,fg,t){return '<span class="sw" style="background:'+bg+';color:'+fg+'">'+t+'</span>'}
+function pal(arr){return '<div class="pal">'+arr.map(function(p){return '<span style="background:'+p.c+';color:'+(lum(p.c)>0.55?'#0F1B3D':'#fff')+'">'+p.n+'<br>'+p.c+'</span>'}).join('')+'</div>'}
+
+var S={mode:'menu',sub:'Teman belajar desain kamu',topic:null,exI:0,g:null,ide:null,check:null,visited:{},ask:null};
+var MENUS={1:'Tanya Jawab',2:'Panduan Poster',3:'Logo & Brosur',4:'Ide & Inspirasi',5:'Checklist'};
+function setSub(t){S.sub=t;$sub.textContent=t}
+
+/* ---------- tampilan ---------- */
+function scroll(){$log.scrollTop=$log.scrollHeight}
+function clearChips(){$log.querySelectorAll('.chips[data-live]').forEach(function(e){e.remove()})}
+function addUser(t){clearChips();var r=document.createElement('div');r.className='row user';var b=document.createElement('div');b.className='bubble';b.textContent=t;r.appendChild(b);$log.appendChild(r);scroll()}
+function bot(html,chips,after){
+  clearChips();
+  var r=document.createElement('div');r.className='row bot';
+  var t=document.createElement('div');t.className='bubble typing';t.innerHTML='<i></i><i></i><i></i>';
+  r.appendChild(t);$log.appendChild(r);scroll();
+  function show(){
+    var b=document.createElement('div');b.className='bubble';b.innerHTML=html;r.replaceChild(b,t);
+    if(chips&&chips.length){var c=document.createElement('div');c.className='chips';c.setAttribute('data-live','1');
+      chips.forEach(function(x){var k=document.createElement('button');k.type='button';k.className='chip';k.textContent=x.l;k.addEventListener('click',function(){send(x.l,x.c||x.l)});c.appendChild(k)});
+      r.appendChild(c)}
+    if(after)after(b);
+    scroll();
+  }
+  if(reduce)show();else setTimeout(show,380);
+}
+function send(label,cmd){addUser(label);handle(cmd)}
+var MENUCHIP={l:'MENU',c:'menu'};
+
+/* ---------- Halaman 1: sapaan & menu ---------- */
+function showMenu(first){
+  S.mode='menu';setSub('Teman belajar desain kamu');
+  var m='<div class="menu">'+[1,2,3,4,5].map(function(i){return '<button type="button" data-m="'+i+'"><span class="num">'+i+'</span>'+['Tanya Jawab Dasar DKV','Panduan Membuat Poster','Panduan Logo & Brosur','Ide & Inspirasi Desain','Checklist Pemeriksaan Karya'][i-1]+'</button>'}).join('')+'</div>';
+  var intro=first?'<p><strong>Halo, selamat datang!</strong> Aku Bot Asisten DKV. Aku bantu kamu belajar warna, huruf, layout, serta membuat poster, logo, dan brosur.</p><p>Mau belajar apa hari ini? Pilih menu:</p>':'<p><strong>Menu Utama.</strong> Mau belajar apa sekarang?</p>';
+  bot(intro+m+'<p class="small" style="margin-top:10px">Ketik <strong>angka menu</strong> (1–5) atau tulis pertanyaanmu. Ketik <strong>MENU</strong> kapan saja untuk kembali ke sini.</p>',null,function(b){
+    b.querySelectorAll('[data-m]').forEach(function(k){k.addEventListener('click',function(){send(k.textContent.replace(/^\d/,''),k.getAttribute('data-m'))})})});
+}
+
+/* ---------- Menu 1: tanya jawab ---------- */
+var TOPICS=[
+ {id:'ruang',n:'Ruang kosong',k:/ruang kosong|white ?space|negative space|ruang negatif/,
+  a:'<p><strong>Ruang kosong</strong> (white space) adalah area yang sengaja dibiarkan kosong di antara elemen desain.</p><p><strong>Kenapa penting?</strong> Memberi “napas” pada desain, membuat teks mudah dibaca, dan mengarahkan mata ke bagian yang penting.</p>',
+  ex:['<p>Contoh: judul diberi jarak lega dari gambar, bukan dirapatkan.</p><div class="exrow">'+sw('#1E3A8A','#fff','Judul lega<br><small>mata langsung fokus</small>')+sw('#E2E8F0','#0F1B3D','Judul sesak<br><small>semua terasa penuh</small>')+'</div>','<p>Contoh: pada logo, beri jarak kosong di sekeliling lambang minimal setinggi satu huruf pertama.</p>']},
+ {id:'kontras',n:'Kontras warna',k:/kontras/,
+  a:'<p><strong>Kontras warna</strong> adalah perbedaan terang–gelap atau warna antara dua elemen, misalnya huruf dan latar.</p><p><strong>Kenapa penting?</strong> Agar tulisan mudah dibaca dari jauh. Patokan mudahnya: rasio kontras minimal 4,5 : 1 untuk teks biasa.</p>',
+  ex:['<p>Contoh:</p><div class="exrow">'+sw('#1E3A8A','#fff','Huruf putih di biru = jelas')+sw('#FEF3C7','#FDE68A','Kuning di kuning = sulit')+'</div>','<p>Contoh lain:</p><div class="exrow">'+sw('#fff','#111','Hitam di putih = jelas')+sw('#fff','#CBD5E1','Abu muda di putih = sulit')+'</div><p>Tips: kalau ragu, kecilkan karyamu di layar HP. Kalau teks tidak terbaca, kontrasnya kurang.</p>','<p>Kontras juga bisa lewat <strong>ukuran</strong>: judul besar dan isi kecil membuat pembaca tahu harus mulai dari mana.</p>']},
+ {id:'hierarki',n:'Hierarki visual',k:/hierarki|hirarki|urutan baca|prioritas/,
+  a:'<p><strong>Hierarki visual</strong> adalah pengaturan elemen dari yang paling penting sampai paling tidak penting, lewat ukuran, ketebalan, dan warna.</p><p><strong>Kenapa penting?</strong> Pembaca langsung tahu apa yang dibaca pertama, kedua, dan ketiga.</p>',
+  ex:['<div class="hier"><div class="h1">LOMBA POSTER</div><div class="h2">Tema: Sekolah Bersih</div><div class="h3">Sabtu, 20 Des · Aula SMK · Gratis</div></div><p>Tiga tingkat: judul (besar, tebal), subjudul (sedang), info (kecil).</p>']},
+ {id:'rgb',n:'RGB vs CMYK',k:/rgb|cmyk|dpi|resolusi|cetak|print|format file/,
+  a:'<p><strong>RGB</strong> dipakai untuk karya yang dilihat di layar (HP, laptop). <strong>CMYK</strong> dipakai untuk karya yang dicetak.</p><p><strong>Kenapa penting?</strong> Warna di layar bisa tampak lebih cerah daripada hasil cetak. Resolusi juga berpengaruh: sekitar 72 dpi cukup untuk layar, 300 dpi untuk cetak.</p>',
+  ex:['<p>Contoh: poster untuk dipajang di mading (dicetak) sebaiknya dibuat dengan mode CMYK dan resolusi 300 dpi. Poster untuk status WhatsApp cukup RGB.</p>']},
+ {id:'dkv',n:'Apa itu DKV?',k:/desain komunikasi visual|apa itu dkv|pengertian dkv|^dkv$/,
+  a:'<p><strong>Desain Komunikasi Visual (DKV)</strong> adalah ilmu menyampaikan pesan lewat tampilan visual: gambar, warna, huruf, dan tata letak.</p><p><strong>Kenapa penting?</strong> Pesan yang disusun baik lebih cepat dipahami dan diingat orang.</p>',
+  ex:['<p>Contoh karya DKV: poster, logo, brosur, kemasan, spanduk, dan konten media sosial.</p>']},
+ {id:'tipo',n:'Tipografi',k:/tipografi|huruf|font|kerning|leading|serif/,
+  a:'<p><strong>Tipografi</strong> adalah seni memilih dan menyusun huruf: jenis, ukuran, ketebalan, dan jarak.</p><p><strong>Kenapa penting?</strong> Huruf membawa pesan sekaligus suasana. Pakai maksimal 2 jenis huruf dalam satu karya.</p>',
+  ex:['<p>Contoh pasangan huruf yang aman: judul tebal + isi biasa.</p><div class="hier"><div class="h1" style="font-family:Poppins,sans-serif">Judul Poppins Bold</div><div class="h3" style="font-family:\'Open Sans\',sans-serif;font-size:14px">Isi memakai Open Sans Regular agar nyaman dibaca di layar kecil.</div></div>','<p><strong>Dua jenis utama:</strong></p><ul><li><strong>Serif</strong>: huruf berkaki, kesan klasik dan resmi.</li><li><strong>Sans-serif</strong>: tanpa kaki, kesan modern dan bersih.</li></ul><p>Huruf dekoratif cocok untuk judul pendek saja, jangan untuk paragraf.</p>','<p>Istilah: <strong>kerning</strong> = jarak antar huruf; <strong>leading</strong> = jarak antar baris. Jarak baris sekitar 1,4 kali ukuran huruf biasanya nyaman.</p>']},
+ {id:'layout',n:'Layout',k:/layout|tata letak|grid|margin/,
+  a:'<p><strong>Layout</strong> adalah tata letak teks, gambar, dan elemen lain pada bidang desain.</p><p><strong>Kenapa penting?</strong> Layout yang rapi memandu mata pembaca dari satu bagian ke bagian berikutnya.</p>',
+  ex:['<p>Pola poster yang mudah: <strong>judul di atas, gambar di tengah, info di bawah</strong>.</p>','<p><strong>Grid</strong> adalah garis bantu berbentuk kotak. Dengan grid, jarak dan posisi elemen jadi konsisten. Pakai juga <strong>margin</strong> (jarak ke tepi) yang sama di keempat sisi.</p>']},
+ {id:'komposisi',n:'Komposisi',k:/komposisi|seimbang|simetris|asimetris|rule of thirds|sepertiga|titik fokus|fokus/,
+  a:'<p><strong>Komposisi</strong> adalah susunan unsur visual agar tampak seimbang dan punya titik fokus.</p><p><strong>Kenapa penting?</strong> Komposisi yang baik membuat karya enak dilihat dan pesannya jelas.</p>',
+  ex:['<p>Aturan sepertiga: bagi bidang jadi 9 kotak, lalu taruh objek utama di titik pertemuan garis.</p><div class="thirds"><b></b></div>','<p><strong>Simetris</strong>: kiri dan kanan sama, kesan formal. <strong>Asimetris</strong>: tidak sama tetapi tetap seimbang, kesan dinamis.</p>']},
+ {id:'unsur',n:'Unsur desain',k:/unsur|elemen desain|titik|garis|bidang|tekstur/,
+  a:'<p><strong>Unsur desain</strong> adalah bahan dasar sebuah karya: titik, garis, bidang, bentuk, warna, tekstur, dan ruang.</p><p><strong>Kenapa penting?</strong> Semua karya dibangun dari unsur ini, jadi kalau paham unsurnya, kamu lebih mudah membuat variasi.</p>',
+  ex:['<p>Contoh: garis tebal bisa dipakai sebagai pemisah judul, bidang warna jadi latar teks, dan tekstur kertas memberi kesan klasik.</p>']},
+ {id:'prinsip',n:'Prinsip desain',k:/prinsip|kesatuan|irama|ritme|proporsi|penekanan|emphasis/,
+  a:'<p><strong>Prinsip desain</strong> adalah aturan menyusun unsur: kesatuan, keseimbangan, irama, penekanan, dan proporsi.</p><p><strong>Kenapa penting?</strong> Prinsip membuat unsur yang banyak tetap terlihat menyatu.</p>',
+  ex:['<ul><li><strong>Kesatuan</strong>: semua elemen terasa satu keluarga (warna dan huruf konsisten).</li><li><strong>Irama</strong>: pengulangan pola, misalnya ikon berjajar sama jarak.</li><li><strong>Penekanan</strong>: satu elemen dibuat paling menonjol.</li><li><strong>Proporsi</strong>: perbandingan ukuran antar elemen.</li></ul>']},
+ {id:'warna',n:'Warna',k:/warna|roda warna|palet|palette/,
+  a:'<p><strong>Warna</strong> memberi suasana dan makna. Warna <strong>hangat</strong> (merah, oranye, kuning) terasa energik; warna <strong>dingin</strong> (biru, hijau) terasa tenang.</p><p><strong>Kenapa penting?</strong> Warna yang tepat membuat pesan terasa cocok. Pakai maksimal 3 warna utama.</p>',
+  ex:['<p>Aturan <strong>60–30–10</strong>: 60% warna dasar, 30% warna pendukung, 10% warna aksen.</p>'+pal([{c:'#1E3A8A',n:'60%'},{c:'#FFFFFF',n:'30%'},{c:'#F59E0B',n:'10%'}]),'<p>Makna umum warna: hijau = alam dan kebersihan, merah = peringatan atau semangat, biru = tenang dan terpercaya, kuning = ceria dan perhatian.</p>','<p>Dua cara memilih pasangan warna:</p><ul><li><strong>Analogi</strong>: warna bersebelahan di roda warna (biru–hijau), hasilnya serasi.</li><li><strong>Komplementer</strong>: warna berseberangan (biru–oranye), hasilnya kuat dan mencolok.</li></ul>']}
+];
+var TOPICCHIPS=[{l:'Apa itu kontras?'},{l:'Apa itu tipografi?'},{l:'Apa itu layout?'},{l:'Pilih warna'},{l:'Hierarki visual'},{l:'RGB vs CMYK'}];
+function findTopic(t){for(var i=0;i<TOPICS.length;i++)if(TOPICS[i].k.test(t))return TOPICS[i];return null}
+function menu1(){
+  S.mode='qa';S.visited[1]=1;setSub('Menu 1 · Tanya Jawab');
+  bot('<p>Tulis pertanyaanmu tentang DKV, atau pilih topik di bawah. Contoh: <em>“Apa itu kontras warna dan kenapa penting di poster?”</em></p>',TOPICCHIPS.concat([MENUCHIP]));
+}
+function answer(tp){
+  S.mode='qa';S.visited[1]=1;S.topic=tp;S.exI=0;setSub('Menu 1 · Tanya Jawab');
+  var ch=[];if(tp.ex.length)ch.push({l:'Contoh lain',c:'contoh'});
+  ch.push({l:'Pertanyaan lain',c:'pertanyaan lain'},MENUCHIP);
+  bot(tp.a+(tp.ex.length?'<p><strong>Contoh:</strong></p>'+tp.ex[0]:''),ch);
+}
+function moreExample(){
+  var tp=S.topic;if(!tp){return bot('<p>Pilih dulu topiknya ya.</p>',TOPICCHIPS.concat([MENUCHIP]))}
+  S.exI=(S.exI+1)%tp.ex.length;
+  bot('<p><strong>Contoh '+(S.exI+1)+' dari '+tp.ex.length+' tentang '+esc(tp.n)+':</strong></p>'+tp.ex[S.exI],[{l:'Contoh lain',c:'contoh'},{l:'Pertanyaan lain',c:'pertanyaan lain'},MENUCHIP]);
+}
+
+/* ---------- Menu 2 & 3: panduan poster / logo / brosur ---------- */
+var GUIDES={
+ poster:{name:'Poster',menu:2,askT:'Apa <strong>tema</strong> posternya? Contoh: <em>Hari Kebersihan Sekolah</em>.',
+  q1:'Tulis <strong>pesan utama</strong> posternya (satu kalimat singkat), nanti aku bantu cek.',
+  steps:[
+   {t:'Tujuan & pesan',d:function(T){return '<p>Tentukan siapa yang kamu ajak dan apa yang kamu ingin mereka lakukan lewat poster “'+T+'”.</p><ul><li>Tulis satu kalimat ajakan, maksimal 8 kata.</li><li>Pesan harus bisa dipahami dalam 3 detik.</li></ul>'}},
+   {t:'Gambar utama',d:function(T){return '<p>Pilih <strong>satu</strong> gambar atau ilustrasi yang paling menggambarkan “'+T+'”.</p><ul><li>Satu gambar besar lebih kuat daripada banyak gambar kecil.</li><li>Gunakan gambar beresolusi tinggi dan milik sendiri atau berlisensi gratis.</li></ul>'}},
+   {t:'Warna',d:function(T){return '<p>Pilih maksimal 3 warna yang cocok dengan suasana “'+T+'”.</p><ul><li>Pakai aturan 60–30–10.</li><li>Cek kontras teks dengan latar (minimal 4,5 : 1).</li></ul>'}},
+   {t:'Huruf',d:function(T){return '<p>Pilih huruf untuk judul dan isi.</p><ul><li>Judul tebal dan besar, isi sederhana.</li><li>Maksimal 2 jenis huruf.</li><li>Jangan pakai huruf dekoratif untuk teks panjang.</li></ul>'}},
+   {t:'Layout',d:function(T){return '<p>Susun semuanya jadi satu.</p><ul><li>Judul di atas, gambar di tengah, informasi di bawah.</li><li>Beri ruang kosong dan margin yang sama di tepi.</li><li>Pastikan ada satu titik fokus.</li></ul>'}}],
+  ex:'<p><strong>Contoh tema “Hari Kebersihan Sekolah”:</strong></p><ol><li><strong>Pesan:</strong> “Buang Sampah pada Tempatnya!”</li><li><strong>Gambar:</strong> siswa membuang sampah ke tempat sampah.</li><li><strong>Warna:</strong> hijau tua, putih, aksen kuning.</li><li><strong>Huruf:</strong> judul tebal, isi sederhana.</li><li><strong>Layout:</strong> judul atas, gambar tengah, info bawah.</li></ol>'},
+ logo:{name:'Logo',menu:3,askT:'Logo untuk apa? Tulis <strong>nama</strong> dan <strong>bidangnya</strong>. Contoh: <em>Kantin Sehat Sekolah</em>.',
+  q1:'Tulis tiga kata yang menggambarkan kesan logomu (contoh: ramah, segar, kuat).',
+  steps:[
+   {t:'Kenali identitas',d:function(T){return '<p>Kenali dulu “'+T+'”: siapa penggunanya dan kesan apa yang ingin muncul.</p><ul><li>Tulis 3 kata kunci kesan.</li><li>Lihat logo sejenis untuk referensi, jangan ditiru.</li></ul>'}},
+   {t:'Bentuk',d:function(T){return '<p>Pilih bentuk dasar untuk “'+T+'”.</p><ul><li>Lingkaran = kebersamaan, persegi = kokoh, segitiga = arah dan energi.</li><li>Mulailah dari sketsa sederhana di kertas.</li></ul>'}},
+   {t:'Warna',d:function(T){return '<p>Pakai 1–2 warna saja untuk “'+T+'”.</p><ul><li>Pilih warna sesuai kesan (hijau = segar, biru = terpercaya).</li><li>Siapkan juga versi hitam putih.</li></ul>'}},
+   {t:'Huruf',d:function(T){return '<p>Pilih huruf untuk nama “'+T+'”.</p><ul><li>Harus tetap terbaca saat dikecilkan.</li><li>Cukup satu jenis huruf.</li></ul>'}},
+   {t:'Makna & uji',d:function(T){return '<p>Tentukan makna logo dan ujilah.</p><ul><li>Kecilkan ke ukuran ikon: masih jelas?</li><li>Ubah ke hitam putih: masih dikenali?</li><li>Tulis satu kalimat makna logo.</li></ul>'}}],
+  ex:'<p><strong>Contoh “Kantin Sehat Sekolah”:</strong></p><ol><li><strong>Kesan:</strong> segar, ramah, bersih.</li><li><strong>Bentuk:</strong> lingkaran dengan daun di dalamnya.</li><li><strong>Warna:</strong> hijau dan putih.</li><li><strong>Huruf:</strong> sans-serif tebal.</li><li><strong>Makna:</strong> makanan segar dari bahan alami.</li></ol>'},
+ brosur:{name:'Brosur',menu:3,askT:'Brosur tentang apa? Tulis <strong>tema</strong>-nya. Contoh: <em>Jurusan DKV SMKN 4 Soppeng</em>.',
+  q1:'Tulis siapa <strong>sasaran pembacanya</strong> (contoh: siswa SMP kelas 9).',
+  steps:[
+   {t:'Tujuan & sasaran',d:function(T){return '<p>Tentukan untuk siapa brosur “'+T+'” dan apa yang mereka harus lakukan setelah membaca.</p><ul><li>Tulis satu tujuan utama.</li><li>Sesuaikan bahasa dengan pembaca.</li></ul>'}},
+   {t:'Pembagian halaman',d:function(T){return '<p>Brosur lipat tiga punya 6 panel: sampul, isi, dan penutup.</p><ul><li>Panel depan: judul “'+T+'” dan satu gambar.</li><li>Panel dalam: isi utama.</li><li>Panel belakang: kontak.</li></ul>'}},
+   {t:'Susunan informasi',d:function(T){return '<p>Urutkan informasi “'+T+'” dari yang paling penting.</p><ul><li>Judul, manfaat, rincian, lalu kontak.</li><li>Satu panel memuat satu gagasan.</li><li>Pakai poin singkat, bukan paragraf panjang.</li></ul>'}},
+   {t:'Gambar & warna',d:function(T){return '<p>Pilih gambar dan warna yang konsisten.</p><ul><li>Maksimal 3 warna utama.</li><li>Gambar jelas dan seragam gayanya.</li><li>Cek kontras teks dengan latar.</li></ul>'}},
+   {t:'Ajakan & kontak',d:function(T){return '<p>Akhiri dengan ajakan bertindak (<em>call to action</em>).</p><ul><li>Contoh: “Daftar sekarang!”.</li><li>Cantumkan alamat, nomor atau media sosial resmi.</li><li>Letakkan di panel belakang dan buat menonjol.</li></ul>'}}],
+  ex:'<p><strong>Contoh “Jurusan DKV”:</strong></p><ol><li><strong>Sasaran:</strong> siswa SMP kelas 9.</li><li><strong>Halaman:</strong> depan = judul + karya siswa.</li><li><strong>Informasi:</strong> apa itu DKV, belajar apa, prospek kerja.</li><li><strong>Warna:</strong> biru tua, putih, aksen oranye.</li><li><strong>Ajakan:</strong> “Daftar PPDB sekarang!” + kontak sekolah.</li></ol>'}
+};
+function menu2(){startGuide('poster')}
+function menu3(){
+  S.mode='choose';S.visited[3]=1;setSub('Menu 3 · Logo & Brosur');
+  bot('<p>Mau membuat <strong>Logo</strong> atau <strong>Brosur</strong>?</p>',[{l:'Logo',c:'logo'},{l:'Brosur',c:'brosur'},MENUCHIP]);
+}
+function startGuide(kind,theme){
+  var G=GUIDES[kind];S.visited[G.menu]=1;
+  S.g={kind:kind,theme:theme||'',step:1,awaitMsg:false};
+  setSub('Menu '+G.menu+' · '+(G.menu===3?G.name:'Panduan '+G.name));
+  if(theme){return gotTheme(theme)}
+  S.mode='ask';S.ask='guide';
+  bot('<p>Siap! '+G.askT+'</p>',[MENUCHIP]);
+}
+function gotTheme(raw){
+  var g=S.g,G=GUIDES[g.kind],T=esc(raw.trim().slice(0,80));
+  g.theme=raw.trim().slice(0,80);g.step=1;g.awaitMsg=true;S.mode='guide';S.ask=null;
+  var list=G.steps.map(function(s){return '<li><strong>'+s.t+'</strong></li>'}).join('');
+  bot('<p><strong>Siap! Ini 5 langkah '+G.name.toLowerCase()+' “'+T+'”:</strong></p><ol>'+list+'</ol><p>Mari mulai dari langkah 1. '+G.q1+'</p>',[{l:'Beri contoh',c:'contoh'},{l:'Lewati ke langkah 2',c:'lanjut'},MENUCHIP]);
+}
+function ackMessage(raw){
+  var g=S.g;g.awaitMsg=false;
+  var m=esc(raw.trim().slice(0,160)),n=raw.trim().split(/\s+/).length,fb;
+  if(g.kind==='poster'){fb=n<=8?'Bagus, pesannya singkat ('+n+' kata) dan mudah diingat.':'Pesanmu '+n+' kata. Coba ringkas jadi maksimal 8 kata supaya terbaca dari jauh.'}
+  else if(g.kind==='logo'){fb='Catat! Kata-kata ini akan jadi pegangan memilih bentuk dan warna.'}
+  else{fb='Catat! Gunakan bahasa yang sesuai dengan sasaran ini.'}
+  bot('<p>Kamu menulis: <em>“'+m+'”</em></p><p>'+fb+'</p><p>Sudah paham langkah 1? Kalau sudah, lanjut ke langkah 2.</p>',[{l:'Lanjut langkah 2',c:'lanjut'},{l:'Beri contoh',c:'contoh'},MENUCHIP]);
+  g.step=1;
+}
+function nextStep(){
+  var g=S.g;if(!g){return showMenu()}
+  var G=GUIDES[g.kind];g.awaitMsg=false;g.step=Math.min(g.step+1,6);
+  if(g.step>5){
+    return bot('<p><strong>Semua langkah selesai!</strong> Sekarang buat karyamu di aplikasi desain (misalnya Canva). Setelah jadi, periksa dengan Checklist.</p><p class="small">Ingat: karyanya tetap kamu yang membuat. Aku hanya menemani belajar.</p>',[{l:'Buka Checklist',c:'5'},{l:'Beri contoh',c:'contoh'},MENUCHIP]);
+  }
+  var s=G.steps[g.step-1],T=esc(g.theme);
+  var ch=[];if(g.step<5)ch.push({l:'Lanjut langkah '+(g.step+1),c:'lanjut'});else ch.push({l:'Selesai langkah',c:'lanjut'});
+  ch.push({l:'Beri contoh',c:'contoh'},MENUCHIP);
+  bot('<p><strong>Langkah '+g.step+' dari 5 · '+s.t+'</strong></p>'+s.d(T)+'<p>Sudah paham? Coba terapkan di karyamu, lalu lanjut.</p>',ch);
+}
+function guideExample(){
+  var g=S.g;if(!g)return showMenu();
+  var ch=[];if(g.step<5)ch.push({l:'Lanjut langkah '+(g.step+1),c:'lanjut'});else ch.push({l:'Selesai langkah',c:'lanjut'});
+  ch.push(MENUCHIP);bot(GUIDES[g.kind].ex,ch);
+}
+
+/* ---------- Menu 4: ide & inspirasi ---------- */
+var STYLES=[
+ {n:'Minimalis geometris',d:function(T,o){return 'Bentuk dasar (lingkaran, persegi, segitiga) disusun menjadi '+o+'. Banyak ruang kosong dengan satu judul besar “'+T+'”.'}},
+ {n:'Ilustrasi flat ceria',d:function(T,o){return 'Ilustrasi vektor sederhana: '+o+', berwarna datar tanpa gradasi. Judul tebal di atas, ilustrasi besar di tengah.'}},
+ {n:'Tipografi sebagai gambar',d:function(T,o){return 'Kata “'+T+'” dibuat sangat besar dan jadi gambar utama; '+o+' kecil sebagai aksen di sudut.'}},
+ {n:'Foto dengan lapisan warna',d:function(T,o){return 'Foto '+o+' diberi lapisan warna utama yang transparan, lalu teks putih di atasnya.'}},
+ {n:'Retro / vintage',d:function(T,o){return 'Gaya poster lama: huruf tebal, tekstur kertas halus, dan '+o+' bergaya cetak sablon.'}},
+ {n:'Kolase potongan',d:function(T,o){return 'Potongan gambar '+o+' ditumpuk dengan bentuk warna. Kesan dinamis dan muda.'}}
+];
+var CATS=[
+ {k:/sampah|bersih|lingkungan|hijau|alam|tanam|daur|pohon|air/,o:['daun dan tempat sampah','tangan memegang tunas','botol yang berubah jadi pohon'],p:[[{c:'#166534',n:'Hijau tua'},{c:'#FFFFFF',n:'Putih'},{c:'#FACC15',n:'Kuning'}],[{c:'#065F46',n:'Hijau'},{c:'#ECFDF5',n:'Mint'},{c:'#F97316',n:'Oranye'}],[{c:'#14532D',n:'Hijau gelap'},{c:'#86EFAC',n:'Hijau muda'},{c:'#FFFFFF',n:'Putih'}]]},
+ {k:/makan|kuliner|kantin|kopi|minum|jajan|kue|bakso|masak|kafe|cafe/,o:['mangkuk dan uap hangat','bahan makanan segar','sendok dan garpu bergaya ikon'],p:[[{c:'#B91C1C',n:'Merah'},{c:'#FEF3C7',n:'Krem'},{c:'#92400E',n:'Cokelat'}],[{c:'#EA580C',n:'Oranye'},{c:'#FFFFFF',n:'Putih'},{c:'#14532D',n:'Hijau'}],[{c:'#7C2D12',n:'Cokelat'},{c:'#FDE68A',n:'Kuning'},{c:'#FFFFFF',n:'Putih'}]]},
+ {k:/teknologi|digital|komputer|game|coding|robot|internet|\bai\b|aplikasi/,o:['sirkuit dan ikon layar','robot sederhana dari bentuk dasar','garis jaringan yang saling terhubung'],p:[[{c:'#1E3A8A',n:'Biru tua'},{c:'#38BDF8',n:'Biru muda'},{c:'#FFFFFF',n:'Putih'}],[{c:'#312E81',n:'Indigo'},{c:'#22D3EE',n:'Cyan'},{c:'#F8FAFC',n:'Putih'}],[{c:'#0F172A',n:'Navy'},{c:'#F59E0B',n:'Oranye'},{c:'#FFFFFF',n:'Putih'}]]},
+ {k:/olahraga|futsal|sepak|bola|basket|voli|lari|turnamen|atlet|senam/,o:['siluet pemain bergerak','bola dan garis arah gerak','piala dari bentuk geometris'],p:[[{c:'#B91C1C',n:'Merah'},{c:'#111827',n:'Hitam'},{c:'#FFFFFF',n:'Putih'}],[{c:'#1D4ED8',n:'Biru'},{c:'#FACC15',n:'Kuning'},{c:'#FFFFFF',n:'Putih'}],[{c:'#EA580C',n:'Oranye'},{c:'#1F2937',n:'Abu tua'},{c:'#FFFFFF',n:'Putih'}]]},
+ {k:/sekolah|belajar|pendidikan|literasi|baca|buku|siswa|guru|ppdb|lomba|pramuka/,o:['buku terbuka dan bintang','siswa dari bentuk sederhana','pensil dan lampu ide'],p:[[{c:'#1E3A8A',n:'Biru tua'},{c:'#F59E0B',n:'Oranye'},{c:'#FFFFFF',n:'Putih'}],[{c:'#0E7490',n:'Teal'},{c:'#FDE68A',n:'Kuning'},{c:'#FFFFFF',n:'Putih'}],[{c:'#7C3AED',n:'Ungu'},{c:'#FDE68A',n:'Kuning'},{c:'#FFFFFF',n:'Putih'}]]},
+ {k:/sehat|kesehatan|gizi|olahraga ringan|narkoba|rokok|vaksin|senyum/,o:['hati dan tanda plus','buah dan sayur berwarna','siluet orang yang aktif'],p:[[{c:'#0F766E',n:'Teal'},{c:'#FFFFFF',n:'Putih'},{c:'#FB923C',n:'Oranye'}],[{c:'#15803D',n:'Hijau'},{c:'#DCFCE7',n:'Hijau muda'},{c:'#DC2626',n:'Merah'}],[{c:'#0369A1',n:'Biru'},{c:'#FFFFFF',n:'Putih'},{c:'#84CC16',n:'Lime'}]]},
+ {k:/musik|seni|budaya|festival|konser|tari|pentas|batik|adat|soppeng/,o:['alat musik dari garis sederhana','motif tradisional yang disederhanakan','siluet penari'],p:[[{c:'#7F1D1D',n:'Merah marun'},{c:'#FBBF24',n:'Emas'},{c:'#111827',n:'Hitam'}],[{c:'#581C87',n:'Ungu'},{c:'#F472B6',n:'Merah muda'},{c:'#FFFFFF',n:'Putih'}],[{c:'#9A3412',n:'Terakota'},{c:'#FEF3C7',n:'Krem'},{c:'#1E3A8A',n:'Biru tua'}]]}
+];
+var DEFCAT={o:['objek utama yang paling dikenal dari tema ini','bentuk dasar yang disederhanakan dari tema','simbol yang mewakili pesan tema'],p:[[{c:'#1E3A8A',n:'Biru tua'},{c:'#F59E0B',n:'Oranye'},{c:'#FFFFFF',n:'Putih'}],[{c:'#0F766E',n:'Teal'},{c:'#FDE68A',n:'Kuning'},{c:'#FFFFFF',n:'Putih'}],[{c:'#BE123C',n:'Merah'},{c:'#1F2937',n:'Abu tua'},{c:'#FFFFFF',n:'Putih'}]]};
+function menu4(){
+  S.mode='ask';S.ask='ide';S.visited[4]=1;S.ide=null;setSub('Menu 4 · Ide & Inspirasi');
+  bot('<p>Tulis <strong>tema</strong> atau <strong>produk</strong> yang ingin kamu buat desainnya. Contoh: <em>Lomba Futsal Antar Kelas</em>.</p>',[MENUCHIP]);
+}
+function ideas(theme){
+  S.mode='ide';S.ask=null;S.ide={theme:theme.trim().slice(0,80),n:0};showIdeas(true);
+}
+function showIdeas(){
+  var I=S.ide,T=esc(I.theme),t=norm(I.theme),cat=DEFCAT;
+  for(var i=0;i<CATS.length;i++)if(CATS[i].k.test(t)){cat=CATS[i];break}
+  var html='<p><strong>3 ide awal untuk “'+T+'”:</strong></p>';
+  for(var j=0;j<3;j++){
+    var k=I.n*3+j,st=STYLES[k%STYLES.length],o=cat.o[k%cat.o.length],pl=cat.p[k%cat.p.length];
+    html+='<div class="ideaCard"><h4>Ide '+(j+1)+' · '+st.n+'</h4><p><strong>Konsep:</strong> '+st.d(T,esc(o))+'</p><p><strong>Kombinasi warna:</strong></p>'+pal(pl)+'</div>';
+  }
+  html+='<p class="small">Ini baru titik awal. Pilih satu, lalu kembangkan dengan gayamu sendiri.</p>';
+  bot(html,[{l:'Ide lainnya',c:'ide lainnya'},{l:'Pakai ide ini → Poster',c:'pakai poster'},{l:'Pakai ide ini → Logo',c:'pakai logo'},MENUCHIP]);
+}
+
+/* ---------- Menu 5: checklist ---------- */
+var ITEMS=[
+ {q:'Teks mudah dibaca (kontras & ukuran cukup)?',s:'Naikkan kontras huruf dan latar (minimal 4,5 : 1) dan perbesar judul.'},
+ {q:'Warna sesuai tema, maksimal 3 warna utama?',s:'Kurangi warna jadi maksimal 3 dan pakai aturan 60–30–10.'},
+ {q:'Layout rapi, ada titik fokus yang jelas?',s:'Rapikan layout dengan menyejajarkan teks dan tentukan satu elemen paling menonjol.'},
+ {q:'Elemen seimbang, ada jarak/ruang kosong?',s:'Beri ruang kosong di antara elemen dan seimbangkan sisi kiri–kanan.'},
+ {q:'Informasi penting lengkap (judul, isi, kontak)?',s:'Lengkapi informasi: judul, isi utama, dan kontak atau ajakan bertindak.'}
+];
+function menu5(){
+  S.mode='check';S.visited[5]=1;setSub('Menu 5 · Checklist');newCheck();
+}
+function newCheck(){
+  var C={a:[null,null,null,null,null],btns:[],done:false};S.check=C;S.mode='check';
+  bot('<p><strong>Periksa karyamu.</strong> Jawab Ya / Belum untuk tiap butir. Kamu juga bisa mengetik, misalnya: <em>Ya, Ya, Belum, Ya, Belum</em>.</p><ul class="ck"></ul>',
+    [{l:'Lihat hasil',c:'hasil'},MENUCHIP],function(b){
+    var ul=b.querySelector('.ck');
+    ITEMS.forEach(function(it,i){
+      var li=document.createElement('li'),q=document.createElement('span');q.className='q';q.textContent=(i+1)+'. '+it.q;
+      var tg=document.createElement('div');tg.className='tg';
+      var y=document.createElement('button'),n=document.createElement('button');
+      y.type=n.type='button';y.textContent='Ya';n.textContent='Belum';n.className='belum';
+      y.setAttribute('aria-pressed','false');n.setAttribute('aria-pressed','false');
+      y.addEventListener('click',function(){setAns(C,i,'Ya')});n.addEventListener('click',function(){setAns(C,i,'Belum')});
+      tg.appendChild(y);tg.appendChild(n);li.appendChild(q);li.appendChild(tg);ul.appendChild(li);C.btns[i]=[y,n];
+    });
+  });
+}
+function setAns(C,i,v){
+  C.a[i]=v;if(C.btns[i]){C.btns[i][0].setAttribute('aria-pressed',v==='Ya');C.btns[i][1].setAttribute('aria-pressed',v==='Belum')}
+}
+function parseAns(t){
+  var map={ya:'Ya',y:'Ya',iya:'Ya',sudah:'Ya',belum:'Belum',b:'Belum',tidak:'Belum'};
+  var tk=t.split(/[\s,;.\/]+/).filter(Boolean);
+  if(!tk.length||tk.length>5)return null;
+  var out=[];for(var i=0;i<tk.length;i++){if(!map[tk[i]])return null;out.push(map[tk[i]])}
+  return out;
+}
+function checkResult(){
+  var C=S.check;if(!C)return menu5();
+  var miss=[];C.a.forEach(function(v,i){if(!v)miss.push(i+1)});
+  if(miss.length){
+    return bot('<p>Masih ada butir yang belum dijawab: nomor <strong>'+miss.join(', ')+'</strong>. Pilih Ya atau Belum pada butir tersebut, atau ketik jawabannya.</p>',[{l:'Lihat hasil',c:'hasil'},MENUCHIP]);
+  }
+  var ok=C.a.filter(function(v){return v==='Ya'}).length,html='<p class="score">Hasil: '+ok+' dari 5 sudah baik.</p>';
+  var bad=[];C.a.forEach(function(v,i){if(v==='Belum')bad.push('<li><span class="bad"><strong>Belum</strong></span> · butir '+(i+1)+': '+ITEMS[i].s+'</li>')});
+  if(bad.length)html+='<p><strong>Saran perbaikan:</strong></p><ul>'+bad.join('')+'</ul><p>Perbaiki dulu, lalu periksa ulang.</p>';
+  else html+='<p class="good"><strong>Sudah baik semua.</strong></p><p>Hebat! Sebelum dikumpulkan, coba tunjukkan ke guru atau teman untuk masukan.</p>';
+  C.done=true;
+  bot(html,[{l:'Periksa ulang',c:'periksa ulang'},MENUCHIP,{l:'SELESAI',c:'selesai'}]);
+}
+
+/* ---------- Halaman penutup ---------- */
+function closing(){
+  S.mode='closed';setSub('Penutup');
+  var v=Object.keys(S.visited).sort().map(function(k){return '<li>Menu '+k+': '+MENUS[k]+'</li>'}).join('');
+  var learned=v?'<p><strong>Yang sudah kamu pelajari:</strong></p><ul>'+v+'</ul>':'<p>Kamu belum mencoba menu apa pun. Silakan mulai dari menu 1.</p>';
+  var form=ANGKET_URL?'<p><a class="btnlink" href="'+esc(ANGKET_URL)+'" target="_blank" rel="noopener">Isi angket umpan balik</a></p>':'<p><strong>Angket umpan balik:</strong> gurumu akan membagikan tautan Google Form. Isi ya, masukanmu penting untuk memperbaiki bot ini.</p>';
+  bot('<p><strong>Terima kasih sudah belajar bersamaku!</strong></p>'+learned+'<p><strong>Langkah selanjutnya:</strong></p><ul><li>Praktikkan di aplikasi desain, misalnya Canva.</li><li>Konsultasikan karyamu ke guru.</li></ul><p class="small">Aku hanya pendamping belajar. Karya tetap buatanmu sendiri.</p>'+form,[{l:'MENU (belajar lagi)',c:'menu'}]);
+}
+
+/* ---------- router ---------- */
+function openMenu(n){[null,menu1,menu2,menu3,menu4,menu5][n]()}
+function fallback(){
+  bot('<p>Maaf, aku belum paham maksudnya. Aku fokus pada DKV. Coba pakai kata kunci seperti <em>kontras</em>, <em>warna</em>, <em>tipografi</em>, atau <em>layout</em>, atau pilih menu.</p><p class="small">Kalau ragu, konfirmasi ke gurumu.</p>',TOPICCHIPS.slice(0,4).concat([MENUCHIP]));
+}
+function handle(raw){
+  var t=norm(raw);if(!t)return;
+  if(/^(menu|mulai|home|kembali)$/.test(t))return showMenu();
+  if(t==='selesai')return closing();
+  if(/^[1-5]$/.test(t))return openMenu(+t);
+  var isQ=/\?$/.test(t);
+  if(S.mode==='ask'&&!isQ){
+    if(S.ask==='guide')return gotTheme(raw);
+    if(S.ask==='ide')return ideas(raw);
+  }
+  if(t==='pertanyaan lain')return menu1();
+  if(/^(contoh|contoh lain|beri contoh)$/.test(t)){
+    if(S.mode==='guide')return guideExample();
+    if(S.mode==='qa')return moreExample();
+    if(S.mode==='ide')return showIdeas();
+  }
+  if(/^(lanjut|lanjut langkah( \d)?|lewati ke langkah 2)$/.test(t)&&S.mode==='guide')return nextStep();
+  if(t==='ide lainnya'&&S.ide){S.ide.n++;S.mode='ide';return showIdeas()}
+  if(/^pakai (poster|logo)$/.test(t)&&S.ide){var kd=t.split(' ')[1];return startGuide(kd,S.ide.theme)}
+  if(t==='periksa ulang')return newCheck();
+  if(S.mode==='check'){
+    if(t==='hasil'||t==='lihat hasil')return checkResult();
+    var p=parseAns(t);
+    if(p&&S.check){var s=0;while(s<5&&S.check.a[s]&&p.length)s++;if(p.length===5)s=0;
+      p.forEach(function(v,i){if(s+i<5)setAns(S.check,s+i,v)});
+      if(S.check.a.every(Boolean))return checkResult();
+      var left=[];S.check.a.forEach(function(v,i){if(!v)left.push(i+1)});
+      return bot('<p>Jawabanmu tercatat. Sisa butir: <strong>'+left.join(', ')+'</strong>.</p>',[{l:'Lihat hasil',c:'hasil'},MENUCHIP]);}
+  }
+  if(S.mode==='choose'){
+    if(t==='logo'||t==='brosur')return startGuide(t);
+  }
+  if(S.mode==='guide'&&S.g&&S.g.awaitMsg&&!isQ&&!findTopic(t))return ackMessage(raw);
+  var tp=findTopic(t);if(tp)return answer(tp);
+  if(/poster/.test(t))return menu2();
+  if(/logo|brosur|pamflet/.test(t)){return /brosur|pamflet/.test(t)?startGuide('brosur'):startGuide('logo')}
+  if(/\bide\b|inspirasi/.test(t))return menu4();
+  if(/checklist|periksa|cek karya/.test(t))return menu5();
+  if(/^(halo|hai|hi|hello|assalamualaikum|selamat (pagi|siang|sore|malam))/.test(t))return showMenu();
+  if(/terima kasih|makasih/.test(t))return bot('<p>Sama-sama! Semangat berkarya.</p>',[MENUCHIP,{l:'SELESAI',c:'selesai'}]);
+  fallback();
+}
+
+document.getElementById('f').addEventListener('submit',function(e){
+  e.preventDefault();var v=$inp.value.trim();if(!v)return;$inp.value='';addUser(v);handle(v);
+});
+document.getElementById('menuTop').addEventListener('click',function(){send('MENU','menu')});
+showMenu(true);
+})();
+</script>
+
+</body></html>
